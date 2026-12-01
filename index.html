@@ -153,7 +153,7 @@
   <p class="lede">One card is the <b>secret rule</b>. Slide the belt to catch falling tiles. A full row clears if it obeys the rule and turns to <b>stone</b> if it breaks it. Every card that called it wrong is struck. Get down to one card before the clock or the stone beats you.</p>
 
   <div class="panel">
-    <div class="stat"><span>Time</span><b id="time">3:00</b></div>
+    <div class="stat"><span>Time</span><b id="time">1:00</b></div>
     <div class="stat"><span>Cards left</span><b id="left">0</b></div>
     <div class="stat"><span>Rows free</span><b id="free">6</b></div>
   </div>
@@ -213,7 +213,7 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  let H = 6; const W = 4, CHUTE = 1, TICK_SLOW = 620, TICK_FAST = 300, START = 180, FLASH = 950;
+  let H = 6; const W = 4, CHUTE = 1, TICK_SLOW = 620, TICK_FAST = 300, START = 60, FLASH = 950;
   const EPOCH = Date.UTC(2026,11,1);
   const DAYS = [ [12,'tight',5], [6,'spread',6], [8,'mixed',6], [8,'mixed',6], [10,'mixed',5], [10,'tight',5], [12,'tight',5] ];   // Sunday .. Saturday: [cards, how alike, board height]
   const GLYPH = ['●','★'];
