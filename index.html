@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rule Drop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: one phone-width column; a quiet instrument panel above a square board that does all the talking. */
+  :root{
+    --bg:#eef1f5; --surface:#ffffff; --tile:#fbfcfd; --ink:#17202b; --muted:#667385; --line:#d3d9e2;
+    --accent:#2f5bea; --accent-ink:#ffffff; --good:#0f9d76;
+    --display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+    --body:"IBM Plex Sans","Helvetica Neue",Arial,system-ui,sans-serif;
+    --cell:96px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#11151b; --surface:#1a2029; --tile:#202834; --ink:#e8edf3; --muted:#8d99aa; --line:#2e3846;
+      --accent:#86a3ff; --accent-ink:#0d1320; --good:#45d3a8; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#11151b; --surface:#1a2029; --tile:#202834; --ink:#e8edf3; --muted:#8d99aa; --line:#2e3846;
+    --accent:#86a3ff; --accent-ink:#0d1320; --good:#45d3a8; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+  main{max-width:480px;margin:0 auto;padding:22px 16px 56px;display:flex;flex-direction:column;gap:16px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font:700 30px/1 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+  .sub{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+  .sub b{color:var(--ink);font-weight:600}
+  .seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .seg button{border:0;background:transparent;color:var(--muted);font:500 13.5px var(--body);padding:6px 13px;border-radius:999px;cursor:pointer}
+  .seg button.on{background:var(--ink);color:var(--bg)}
+  .panel{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface);border:1px solid var(--line);border-radius:14px}
+  .stat{padding:10px 14px;border-left:1px solid var(--line)}
+  .stat:first-child{border-left:0}
+  .stat span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+  .stat b{font:600 21px/1.25 var(--display);font-variant-numeric:tabular-nums}
+  .lede{margin:0;color:var(--muted);font-size:14.5px;max-width:60ch}
+  .lede b{color:var(--ink);font-weight:600}
+
+  .stage{position:relative;margin:0 auto;user-select:none;-webkit-user-select:none}
+  .board{position:absolute;overflow:hidden;touch-action:none;border-radius:calc(var(--cell)*.5);cursor:grab}
+  .board.dragging{cursor:grabbing}
+  .tile{position:absolute;left:0;top:0;width:var(--cell);height:var(--cell);border-radius:50%;background:var(--tile);
+    border:1.5px solid var(--line);display:grid;place-items:center;will-change:transform;
+    transition:transform .2s cubic-bezier(.3,.9,.3,1), background-color .25s, border-color .25s, color .25s}
+  .face{width:100%;height:100%;display:grid;place-items:center;position:relative;transition:transform .2s cubic-bezier(.3,.9,.3,1)}
+  .board.dragging .tile,.board.dragging .face,.board.snap .tile,.board.snap .face{transition:none}
+  .edge{position:absolute;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface);
+    color:var(--muted);font-size:11px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center}
+  .edge:hover{color:var(--ink);border-color:var(--muted)}
+  button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  [hidden]{display:none!important}
+  .banner:empty{display:none}
+  .banner{min-height:22px;margin:0;font-weight:600;color:var(--good);text-align:center}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  button.act{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:9px 16px;font:500 14px var(--body);cursor:pointer}
+  button.act:hover{border-color:var(--muted)}
+  button.act.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  button.act[hidden]{display:none}
+  details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+  summary{cursor:pointer;font-weight:600}
+  details ul{padding-left:20px;margin:8px 0 2px}
+  details li,details p{color:var(--muted)}
+  details li b,details p b{color:var(--ink)}
+  footer{color:var(--muted);font-size:12.5px}
+  @media (prefers-reduced-motion: reduce){ .tile,.face{transition:none} }
+
+  :root{ --c:44px; --red:#e5484d; --blue:#3b82f6; --gold:#f2b705; --bad:#d6455d; --belt:color-mix(in srgb, var(--line) 38%, var(--surface)); }
+  main{gap:14px}
+  .play{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
+  .well{position:relative;width:max-content;user-select:none;-webkit-user-select:none}
+  .grid{position:relative;display:grid;width:calc(var(--c)*4 + 2px);grid-template-columns:repeat(4,var(--c));grid-auto-rows:var(--c);background:var(--surface);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none}
+  .cell{display:grid;place-items:center;border-top:2px solid var(--surface);border-bottom:2px solid var(--surface);background:var(--belt);
+    box-shadow:inset -1px 0 0 color-mix(in srgb, var(--muted) 35%, transparent)}
+  .cell:nth-child(4n){box-shadow:none}
+  .cell.danger{background:color-mix(in srgb, var(--bad) 14%, var(--belt))}
+  .cell.lane{background:color-mix(in srgb, var(--accent) 12%, var(--belt))}
+  .top{display:grid;grid-template-columns:repeat(4,var(--c));height:42px;padding-left:1px;align-items:end}
+  .then{display:grid;place-items:center;height:100%;opacity:.5}
+  .chutebox{height:100%;border:1.5px solid var(--muted);border-bottom:0;border-radius:9px 9px 0 0;display:grid;place-items:center;background:linear-gradient(var(--surface), var(--belt))}
+  .top .t.mini{width:20px;height:20px;border-radius:6px;font-size:11px}
+  .then .t.mini{width:15px;height:15px;font-size:9px;border-radius:4px}
+  .holdbox{grid-column:3 / span 2;height:36px;margin:0 0 4px 6px;border:1.5px dashed var(--muted);border-radius:9px;background:transparent;color:var(--muted);
+    font:600 10.5px var(--body);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:0}
+  .holdbox:disabled{opacity:.45;cursor:default}
+  @keyframes belt{ from{ transform:translateX(var(--from)) } to{ transform:none } }
+  .t{width:calc(var(--c) - 8px);height:calc(var(--c) - 8px);border-radius:10px;display:grid;place-items:center;color:#fff;font-size:calc(var(--c)*.42);line-height:1;font-style:normal}
+  .t.k0{background:var(--red)} .t.k1{background:var(--blue)} .t.k2{background:var(--gold);color:#3a2c00}
+  .t.any{background:var(--line);color:var(--ink)}
+  .t.mini{width:15px;height:15px;border-radius:4px;font-size:9px}
+  .t.moved{animation:belt .14s cubic-bezier(.3,.9,.3,1)}
+  .cell.hard{background:color-mix(in srgb, var(--muted) 30%, var(--belt))}
+  .cell.hard .t{opacity:.4;filter:grayscale(.75)}
+  .cell.ok{background:color-mix(in srgb, var(--good) 40%, var(--belt))}
+  .cell.no{background:color-mix(in srgb, var(--bad) 40%, var(--belt))}
+  .faller{position:absolute;left:0;top:0;width:var(--c);height:var(--c);display:grid;place-items:center;transition:transform .12s linear;pointer-events:none}
+  @keyframes aim{ 50%{ background:color-mix(in srgb, var(--accent) 34%, var(--belt)) } }
+  .cell.aim{animation:aim 1s ease-in-out infinite}
+  .cell.act{background:color-mix(in srgb, var(--accent) 16%, var(--belt));border-top-color:var(--accent);border-bottom-color:var(--accent)}
+  @keyframes shake{ 25%{ transform:translateX(-3px) } 75%{ transform:translateX(3px) } }
+  .cell.shake .t{animation:shake .18s 2}
+  .pad{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:6px;margin-top:10px;width:calc(var(--c)*4 + 2px)}
+  .pad .act{padding:11px 0;text-align:center} .pad .big{font-size:15px}
+  .pad .act:disabled{opacity:.35;cursor:default}
+  .pad .wide{grid-column:1 / -1;padding:9px 0;font-size:13px}
+  .side{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .side h2,.log h2{font:600 11px/1.2 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0 4px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:2px;
+    color:var(--ink);font:inherit;transition:opacity .3s, border-color .2s, transform .2s}
+  .card .no{color:var(--bad);font-size:13px} .card .yes{color:var(--good);font-size:13px} .card .op{color:var(--muted);font:600 11.5px var(--body);white-space:nowrap}
+  .card.x{opacity:.28;position:relative} .card.x::after{content:"";position:absolute;left:8%;right:8%;top:50%;border-top:2px solid var(--bad);transform:rotate(-14deg)}
+  .card.hit{border-color:var(--bad);opacity:1;transform:scale(.94)}
+  .card.pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .card.win{border-color:var(--good);box-shadow:0 0 0 2px var(--good);opacity:1}
+  .read{font-size:12.5px;line-height:1.3;color:var(--muted);min-height:33px;margin:0}
+  .read b{color:var(--ink);font-weight:600}
+  .call{margin-top:6px;width:100%;padding:8px 0;font-size:13px} .call:disabled{opacity:.4;cursor:default}
+  .callnote{font-size:11.5px;color:var(--muted);margin:4px 0 0;line-height:1.3}
+  .verdict{margin:8px 0 0;font-size:13px;line-height:1.3;color:var(--muted);min-height:34px;max-width:calc(var(--c)*4 + 2px)} .verdict b{font-weight:700}
+  .y{color:var(--good)} .n{color:var(--bad)}
+  .log{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .log .key{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px}
+  .ev{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:9px;min-height:17px}
+  .ev div{display:flex;gap:2px;align-items:center;font-weight:700;font-size:12px}
+  .ev em{color:var(--muted);font-style:normal;font-weight:400;font-size:13px}
+  .stat b.low{color:var(--bad)}
+  .banner.bad{color:var(--bad)}
+  @media (prefers-reduced-motion: reduce){ .cell.aim{animation:none} .faller{transition:none} .t.moved{animation:none} .card{transition:none} }
+  @media (min-width:440px){ :root{--c:50px} }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Rule Drop</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="seg" id="mode"><button data-v="daily" class="on">Daily</button><button data-v="practice">Practice</button></div>
+  </header>
+
+  <p class="lede">One card is the <b>secret rule</b>. Slide the belt to catch falling tiles. A full row clears if it obeys the rule and turns to <b>stone</b> if it breaks it. Every card that called it wrong is struck. Get down to one card before the clock or the stone beats you.</p>
+
+  <div class="panel">
+    <div class="stat"><span>Time</span><b id="time">3:00</b></div>
+    <div class="stat"><span>Cards left</span><b id="left">0</b></div>
+    <div class="stat"><span>Rows free</span><b id="free">6</b></div>
+  </div>
+
+  <div class="play">
+    <div>
+      <div class="well">
+        <div class="top"><div class="then" id="then" title="The tile after next"></div><div class="chutebox" id="next"></div><button class="holdbox" id="holdbox" aria-label="Hold: swap the falling tile with the held one"><span>Hold</span><span id="held"></span></button></div><div class="grid" id="grid"></div>
+      </div>
+      <p class="verdict" id="verdict" role="status"></p>
+      <div class="pad">
+        <button class="act big" id="goL" aria-label="Slide the belt left">◀</button>
+        <button class="act primary" id="drop">Start</button>
+        <button class="act big" id="goR" aria-label="Slide the belt right">▶</button>
+        <button class="act wide" id="hold">Hold / swap</button>
+      </div>
+    </div>
+    <div class="side">
+      <h2>The rule is one of these</h2>
+      <div class="cards" id="cards"></div>
+      <p class="read" id="read"></p>
+      <button class="act primary call" id="call" hidden>Call it</button>
+      <p class="callnote" id="callnote"></p>
+    </div>
+  </div>
+
+  <p class="banner" id="banner" role="status"></p>
+  <div class="row"><button class="act primary" id="again" hidden>Play again</button><button class="act" id="share" hidden>Copy result</button></div>
+
+  <section class="log">
+    <h2>Rows tested <span class="key"><b class="y">✓</b> obeyed the rule · <b class="n">✗</b> broke it</span></h2>
+    <div class="ev" id="ev"></div>
+  </section>
+
+  <details>
+    <summary>How to play</summary>
+    <ul>
+      <li>Every tile drops from the chute at the top, always down the same column. You cannot steer it. The next tile waits in the chute, and the one after it is shown to its left.</li>
+      <li><b>Hold</b> sets the falling tile aside. Press it again later to swap the held tile back in when you need it. One swap per tile.</li>
+      <li>One row moves: the lowest one that is not stone, shown highlighted. Swipe anywhere on the board, press the arrow buttons, or use the left and right keys to slide it. It wraps around.</li>
+      <li>Slide the belt to put a gap under the chute. If you leave a tile under the chute, the next one stacks on top and drops in when you open a gap.</li>
+      <li>When a row fills, the fall pauses and the row waits for you. Slide it left or right to choose which tiles sit at the ends, then press <b>Test</b>. The clock keeps running.</li>
+      <li>The test checks the row against the secret rule. <b>Green</b>: it obeys, and it clears. <b>Red</b>: it breaks the rule, and it turns to stone for good.</li>
+      <li>Each card is a possible rule. Tap one to read it. After every test, the cards that got that row wrong are struck for you.</li>
+      <li>The trick is to build a row that some cards allow and others forbid, so one test strikes as many as possible.</li>
+      <li>Tiles fall faster and faster as the clock runs down.</li>
+      <li>If you are sure before then, <b>call it</b>: once three or fewer cards are left, tap the card you believe and press Call it. Right, and you win on the spot. Wrong, and the game is over. You get one call.</li>
+      <li>No card is ever a trap: every wrong card can be struck by some row that obeys the real rule, so you never have to fail on purpose.</li>
+      <li>You win when one card is left. You lose if the clock hits zero, or if stone and tiles pile up to the chute.</li>
+      <li>Keyboard: left and right slide the belt, down or space drops, up or shift holds.</li>
+    </ul>
+  </details>
+
+  <footer>Prototype. One new rule every day at midnight, the same for everyone.</footer>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let H = 6; const W = 4, CHUTE = 1, TICK_SLOW = 620, TICK_FAST = 300, START = 180, FLASH = 950;
+  const EPOCH = Date.UTC(2026,11,1);
+  const DAYS = [ [12,'tight',5], [6,'spread',6], [8,'mixed',6], [8,'mixed',6], [10,'mixed',5], [10,'tight',5], [12,'tight',5] ];   // Sunday .. Saturday: [cards, how alike, board height]
+  const GLYPH = ['●','★'];
+  const n = (r,f) => r.filter(f).length, col = k => x => x.k === k, star = x => x.s === 1, circ = x => x.s === 0;
+  const kinds = r => new Set(r.map(x => x.k)).size, touch = (r,f) => r.some((x,i) => i && f(x, r[i-1]));
+  const m = (k,g) => `<i class="t mini ${k===''?'any':'k'+k}">${g||''}</i>`, no = '<b class="no">✗</b>', yes = '<b class="yes">✓</b>', op = x => `<b class="op">${x}</b>`;
+  const S = m('','★'), C = m('','●');
+  const RULES = [   // [wording, test, pictogram, family]
+    ['At least one star',            r => n(r,star) >= 1,                       S+op('1+'),            'stars'],
+    ['Two or more stars',            r => n(r,star) >= 2,                       S+op('2+'),            'stars'],
+    ['Exactly two stars',            r => n(r,star) === 2,                      S+op('=2'),            'stars'],
+    ['More stars than circles',      r => n(r,star) > n(r,circ),                S+op('&gt;')+C,        'stars'],
+    ['More circles than stars',      r => n(r,circ) > n(r,star),                C+op('&gt;')+S,        'stars'],
+    ['No two stars touching',        r => !touch(r,(a,b) => a.s && b.s),        S+S+no,                'stars'],
+    ['No two circles touching',      r => !touch(r,(a,b) => !a.s && !b.s),      C+C+no,                'stars'],
+    ['Starts with a circle',         r => r[0].s === 0,                         C+op('···'),           'ends'],
+    ['Starts with a star',           r => r[0].s === 1,                         S+op('···'),           'ends'],
+    ['Ends with a star',             r => r[W-1].s === 1,                       op('···')+S,           'ends'],
+    ['Starts with red',              r => r[0].k === 0,                         m(0)+op('···'),        'ends'],
+    ['Both ends the same colour',    r => r[0].k === r[W-1].k,                  m(0)+op('··')+m(0),    'ends'],
+    ['Both ends the same shape',     r => r[0].s === r[W-1].s,                  S+op('··')+S,          'ends'],
+    ['Ends are different colours',   r => r[0].k !== r[W-1].k,                  m(0)+op('··')+m(1),    'ends'],
+    ['All three colours',            r => kinds(r) === 3,                       m(0)+m(1)+m(2),        'mix'],
+    ['Exactly two colours',          r => kinds(r) === 2,                       m(0)+m(1)+op('=2'),    'mix'],
+    ['No same colours touching',     r => !touch(r,(a,b) => a.k === b.k),       m(0)+m(0)+no,          'mix'],
+    ['Two same colours touching',    r => touch(r,(a,b) => a.k === b.k),        m(0)+m(0)+yes,         'mix'],
+    ['No yellow',                    r => !r.some(col(2)),                      m(2)+no,               'has'],
+    ['No blue',                      r => !r.some(col(1)),                      m(1)+no,               'has'],
+    ['No red',                       r => !r.some(col(0)),                      m(0)+no,               'has'],
+    ['At least one blue',            r => r.some(col(1)),                       m(1)+op('1+'),         'has'],
+    ['At least one yellow',          r => r.some(col(2)),                       m(2)+op('1+'),         'has'],
+    ['A red star',                   r => r.some(x => x.k === 0 && x.s),        m(0,'★')+op('1+'),     'has'],
+    ['A blue circle',                r => r.some(x => x.k === 1 && !x.s),       m(1,'●')+op('1+'),     'has'],
+    ['Two or more red',              r => n(r,col(0)) >= 2,                     m(0)+op('2+'),         'count'],
+    ['Two or more blue',             r => n(r,col(1)) >= 2,                     m(1)+op('2+'),         'count'],
+    ['Two or more yellow',           r => n(r,col(2)) >= 2,                     m(2)+op('2+'),         'count'],
+    ['More red than blue',           r => n(r,col(0)) > n(r,col(1)),            m(0)+op('&gt;')+m(1),  'count'],
+    ['More blue than yellow',        r => n(r,col(1)) > n(r,col(2)),            m(1)+op('&gt;')+m(2),  'count'],
+    ['More yellow than red',         r => n(r,col(2)) > n(r,col(0)),            m(2)+op('&gt;')+m(0),  'count']
+  ];
+  // How often a random row obeys each rule. The secret is only ever a rule that both clears and stones often enough to be testable.
+  const ALL = (() => { const all = []; for(let i = 0; i < 6**W; i++){ const r = []; let v = i; for(let j = 0; j < W; j++){ r.push({k:v%3, s:Math.floor(v/3)%2}); v = Math.floor(v/6); } all.push(r); } return all; })();
+  const TRUTH = RULES.map(R => ALL.map(R[1])), RATE = TRUTH.map(t => t.filter(Boolean).length / ALL.length);
+  // A card is a trap for a secret if every row that obeys the secret also obeys the card: only a failing row could strike it.
+  const trap = (secret, card) => card !== secret && TRUTH[secret].every((v,i) => !v || TRUTH[card][i]);
+  function mulberry(seed){ let a = seed>>>0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1|a);
+    t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14)>>>0) / 4294967296; }; }
+  const today = () => { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()) - EPOCH) / 864e5) + 1; };
+  const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+  const tileHTML = (t, mini) => `<div class="t k${t.k}${mini?' mini':''}">${GLYPH[t.s]}</div>`;
+  const shuffle = (a, R) => { for(let i = a.length-1; i > 0; i--){ const j = Math.floor(R()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+
+  // Deal the cards. 'spread' takes one rule per family in turn, 'tight' fills up from two or three families so the cards look alike, 'mixed' sits between.
+  function deal(R, count, style){
+    const fams = shuffle([...new Set(RULES.map(r => r[3]))], R), by = f => shuffle(RULES.map((r,i) => i).filter(i => RULES[i][3] === f), R);
+    const lists = fams.map(by), out = [];
+    if(style === 'spread'){ for(let d = 0; out.length < count; d++) for(const l of lists) if(l[d] !== undefined && out.length < count) out.push(l[d]); }
+    else { const core = style === 'tight' ? 2 : 1; for(const l of lists.slice(0, core)) for(const i of l) if(out.length < count) out.push(i);
+      for(let d = 0; out.length < count; d++) for(const l of lists.slice(core)) if(l[d] !== undefined && out.length < count) out.push(l[d]); }
+    const ok = out.filter(i => RATE[i] >= .25 && RATE[i] <= .75), secret = (ok.length ? ok : out)[Math.floor(R()*(ok.length || out.length))];
+    const spare = shuffle(RULES.map((r,i) => i).filter(i => !out.includes(i) && !trap(secret, i)), R);
+    out.forEach((c,j) => { if(trap(secret, c) && spare.length) out[j] = spare.pop(); });        // swap out traps so obeying rows alone can always finish
+    return { cards:shuffle(out, R), secret };
+  }
+
+  const G = { mode:'daily' };
+  let timer = null, fallEl = null, uid = 0;
+
+  function setup(seed){
+    clearInterval(timer); timer = null;
+    const R = mulberry(seed), [count, style, height] = G.mode === 'daily' ? DAYS[new Date().getDay()] : (G.practice || DAYS[2]), d = deal(R, count, style); H = height;
+    Object.assign(G, { seed, R, cards:d.cards.map(i => ({i, x:false})), secret:d.secret, style,
+      grid:Array.from({length:H}, () => Array(W).fill(null)), hard:Array(H).fill(false), fall:null, queue:[], hold:null, swapped:false, called:false,
+      left:START, tested:0, log:[], phase:'idle', flash:null, aim:-1, hit:new Set(), pick:-1, shake:-1, banner:'', bad:false, lastMsg:'' });
+    G.queue = [draw(), draw()]; build(); paint();
+  }
+  const draw = () => ({ k:Math.floor(G.R()*3), s:G.R() < .5 ? 0 : 1, c:CHUTE });
+  function start(){ if(G.phase !== 'idle') return; G.phase = 'play'; spawn(); let last = performance.now(), acc = 0;
+    timer = setInterval(() => { const now = performance.now(), dt = now - last; last = now; if(G.phase !== 'play') return;
+      G.left -= dt/1000; if(G.left <= 0){ G.left = 0; return end(false, 'Out of time.'); }
+      // The fall speeds up steadily from the first second to the last, so the race tightens as the clock runs down.
+      const tick = TICK_FAST + (TICK_SLOW - TICK_FAST) * Math.max(0, G.left) / START;
+      if(!G.flash && G.aim < 0){ acc += dt; if(acc >= tick){ acc = 0; step(); } }
+      $('time').textContent = fmt(G.left); $('time').classList.toggle('low', G.left <= 20); }, 60); paint(); }
+  // Tiles never float: after every change each column settles onto the floor or onto the stone row beneath it.
+  function settle(){ for(let c = 0; c < W; c++){ let floor = H-1;
+    for(let r = H-1; r >= 0; r--){ if(G.hard[r]){ floor = r-1; continue; } const t = G.grid[r][c]; if(!t) continue;
+      if(floor !== r){ G.grid[floor][c] = t; G.grid[r][c] = null; } floor--; } } }
+  // Settle, then test the lowest full row; repeat until nothing is left to test, then send the next tile.
+  function resolve(){ settle(); let r = -1; for(let i = H-1; i >= 0; i--) if(!G.hard[i] && G.grid[i].every(Boolean)){ r = i; break; }
+    if(r < 0){ if(!G.fall && G.phase === 'play') spawn(); else paint(); return; }
+    // A full row waits for the player: slide it to choose the order, then test it. The fall is paused, the clock is not.
+    G.aim = r; G.lastMsg = '<b>Row full.</b> Slide it into the order you want, then press Test.'; paint(); }
+  function test(){ const r = G.aim; if(r < 0 || G.phase !== 'play') return; G.aim = -1;
+    const row = G.grid[r], ok = RULES[G.secret][1](row); G.tested++; G.log.push({ tiles:row.map(x => ({...x})), ok }); G.flash = { r, ok };
+    G.hit = new Set(); G.cards.forEach((cd,i) => { if(!cd.x && RULES[cd.i][1](row) !== ok){ cd.x = true; G.hit.add(i); } });
+    G.lastMsg = `${ok ? '<b class="y">✓ Obeys the rule.</b>' : '<b class="n">✗ Breaks the rule.</b> Stone.'} ${G.hit.size ? G.hit.size + (G.hit.size === 1 ? ' card' : ' cards') + ' struck.' : 'No card struck.'}`;
+    paint();
+    setTimeout(() => { if(!G.flash || G.flash.r !== r) return; G.flash = null; G.hit = new Set();
+      if(ok){ G.grid.splice(r,1); G.grid.unshift(Array(W).fill(null)); G.hard.splice(r,1); G.hard.unshift(false); } else G.hard[r] = true;
+      if(G.cards.filter(c => !c.x).length === 1) return end(true, `Cracked with ${fmt(G.left)} left.`);
+      if(G.phase === 'play') resolve(); }, FLASH); }
+  function spawn(){ const t = G.queue.shift(); G.queue.push(draw()); G.swapped = false;
+    if(G.grid[0][t.c] || G.hard[0]) return end(false, 'The stack reached the chute.');
+    G.fall = { r:0, c:t.c, k:t.k, s:t.s }; paint(); }
+  function step(){ const f = G.fall; if(!f) return; if(f.r+1 < H && !G.grid[f.r+1][f.c]){ f.r++; moveFaller(); } else land(); }
+  function land(){ const f = G.fall; G.grid[f.r][f.c] = { k:f.k, s:f.s, id:++uid }; G.fall = null; resolve(); }
+  // One belt moves at a time: the lowest row that is not stone. Everything above it is only ever a stack under the chute.
+  const active = () => { for(let r = H-1; r >= 0; r--) if(!G.hard[r]) return r; return -1; };
+  function go(d){ if(G.phase === 'play' && G.aim >= 0){ const row = G.grid[G.aim]; G.grid[G.aim] = row.map((_,c) => row[((c-d)%W+W)%W]);
+      G.moved = { ids:new Set(row.map(t => t.id)), d }; paint(); G.moved = null; return; }
+    const r = active(); if(r >= 0) slide(r, d); }
+  function slide(r, d){ if(G.phase !== 'play' || G.flash || G.aim >= 0 || G.hard[r]) return; const row = G.grid[r], nw = row.map((_,c) => row[((c-d)%W+W)%W]);
+    if(G.fall && r <= G.fall.r && nw[G.fall.c]){ G.shake = r; paint(); return setTimeout(() => { G.shake = -1; paint(); }, 380); }   // would push a tile into the falling one
+    G.grid[r] = nw; G.moved = { ids:new Set(nw.filter(Boolean).map(t => t.id)), d }; resolve(); G.moved = null; }
+  // Hold: set the falling tile aside, or swap it with the held one. One swap per tile.
+  function hold(){ if(G.phase !== 'play' || G.flash || G.aim >= 0 || !G.fall || G.swapped) return; const f = G.fall, mine = { k:f.k, s:f.s };
+    if(!G.hold){ G.hold = mine; G.fall = null; spawn(); } else { const h = G.hold; G.hold = mine; G.fall = { r:0, c:CHUTE, k:h.k, s:h.s }; }
+    G.swapped = true; paint(); }
+  // Call it: one shot, only once three or fewer cards are left. Right wins now, wrong ends the game.
+  const canCall = () => G.phase === 'play' && !G.called && G.cards.filter(c => !c.x).length <= 3;
+  function call(){ const cd = G.cards[G.pick]; if(!canCall() || !cd || cd.x || G.flash) return; G.called = true;
+    if(cd.i === G.secret) end(true, `Called it with ${fmt(G.left)} left.`); else end(false, `Wrong call: you picked "${RULES[cd.i][0]}".`); }
+  function drop(){ if(G.phase === 'idle') return start(); if(G.phase === 'play' && G.aim >= 0) return test(); if(G.phase !== 'play' || G.flash || !G.fall) return; const f = G.fall;
+    while(f.r+1 < H && !G.grid[f.r+1][f.c]) f.r++; land(); }
+  function end(won, msg){ G.phase = won ? 'won' : 'lost'; G.fall = null; G.flash = null; G.aim = -1; G.hit = new Set(); clearInterval(timer); timer = null;
+    G.banner = won ? `${msg} The rule: ${RULES[G.secret][0]}.` : `${msg} The rule was: ${RULES[G.secret][0]}.`; G.bad = !won; paint(); }
+
+  function build(){
+    $('grid').innerHTML = Array.from({length:W*H}, () => '<div class="cell"></div>').join('') + '<div class="faller" id="faller"></div>';
+    fallEl = $('faller');
+  }
+  function moveFaller(){ const f = G.fall, c = $('grid').firstElementChild.offsetWidth; if(!f){ fallEl.innerHTML = ''; return; }
+    fallEl.style.transform = `translate(${f.c*c}px,${f.r*c}px)`; }
+  function paint(){
+    const cells = $('grid').children, f = G.fall, over = G.phase === 'won' || G.phase === 'lost', A = G.phase !== 'play' ? -1 : G.aim >= 0 ? G.aim : active();
+    for(let r = 0; r < H; r++) for(let c = 0; c < W; c++){ const el = cells[r*W+c], t = G.grid[r][c];
+      el.className = 'cell' + (G.hard[r] ? ' hard' : '') + (G.flash && G.flash.r === r ? (G.flash.ok ? ' ok' : ' no') : '') + (r === 0 && !t ? ' danger' : '')
+        + (f && f.c === c && r >= f.r && !t && G.phase === 'play' ? ' lane' : '') + (r === A ? (G.aim >= 0 ? ' act aim' : ' act') : '') + (G.shake === r ? ' shake' : '');
+      el.innerHTML = t ? tileHTML(t) : ''; if(t && G.moved && G.moved.ids.has(t.id)){ const e = el.firstChild; e.classList.add('moved'); e.style.setProperty('--from', (-G.moved.d*100) + '%'); } }
+    if(f){ fallEl.innerHTML = tileHTML(f); fallEl.style.transition = f.r === 0 ? 'none' : ''; moveFaller(); } else fallEl.innerHTML = '';
+    $('goL').disabled = $('goR').disabled = G.phase !== 'play';
+    const alive = G.cards.filter(c => !c.x).length, free = G.grid.findIndex((row,r) => G.hard[r] || row.some(Boolean)), rowsFree = free < 0 ? H : free;
+    $('time').textContent = fmt(G.left); $('time').classList.toggle('low', G.left <= 20 && G.phase === 'play');
+    $('left').textContent = alive; $('free').textContent = rowsFree; $('free').classList.toggle('low', rowsFree <= 2 && G.phase === 'play');
+    const live = G.phase === 'play' || G.phase === 'idle';
+    $('next').innerHTML = live ? tileHTML(G.queue[0], true) : ''; $('then').innerHTML = live ? tileHTML(G.queue[1], true) : '';
+    $('held').innerHTML = G.hold ? tileHTML(G.hold, true) : ''; $('holdbox').disabled = $('hold').disabled = G.phase !== 'play' || G.swapped || !G.fall || G.aim >= 0;
+    $('hold').textContent = G.hold ? 'Swap with held tile' : 'Hold this tile';
+    const pk = G.pick >= 0 ? G.cards[G.pick] : null, few = alive <= 3 && alive > 1;
+    $('call').hidden = !(G.phase === 'play' && pk && !pk.x && !G.called && few); $('call').disabled = !!G.flash;
+    $('callnote').textContent = G.phase !== 'play' ? '' : G.called ? '' : few ? (pk && !pk.x ? 'One call only. Wrong ends the game.' : 'Sure which it is? Tap that card to call it.') : 'You can call it once 3 or fewer cards are left.';
+    $('drop').textContent = G.phase === 'idle' ? 'Start' : G.aim >= 0 && G.phase === 'play' ? 'Test' : 'Drop'; $('drop').disabled = over;
+    $('cards').innerHTML = G.cards.map((cd,i) => `<button class="card${cd.x?' x':''}${G.hit.has(i)?' hit':''}${i === G.pick && !cd.x ? ' pick' : ''}${over && cd.i === G.secret ? ' win' : ''}" data-i="${i}" aria-label="${RULES[cd.i][0]}${cd.x?', struck':''}">${RULES[cd.i][2]}</button>`).join('');
+    $('read').innerHTML = G.pick >= 0 ? `<b>${RULES[G.cards[G.pick].i][0]}</b>${G.cards[G.pick].x ? ' (struck)' : ''}` : 'Tap a card to read it.';
+    $('verdict').innerHTML = G.lastMsg;
+    $('ev').innerHTML = G.log.length ? G.log.map(e => `<div>${e.tiles.map(t => tileHTML(t,true)).join('')}<span class="${e.ok?'y':'n'}">&nbsp;${e.ok?'✓':'✗'}</span></div>`).join('')
+      : '<em>Rows you fill show up here with a tick or a cross.</em>';
+    $('banner').textContent = G.banner; $('banner').classList.toggle('bad', G.bad);
+    $('again').hidden = !over; $('share').hidden = G.phase !== 'won'; $('again').textContent = G.mode === 'daily' ? 'Try again' : 'New puzzle';
+    $('sub').innerHTML = (G.mode === 'daily' ? `Daily <b>#${today()}</b>` : 'Practice') + ` · ${G.cards.length} cards · ${H} rows · by <b>Kyle Rothwell</b>`;
+  }
+
+  $('drop').onclick = drop;
+  let sw = null;
+  $('grid').addEventListener('pointerdown', e => { const rc = $('grid').getBoundingClientRect(), c = rc.width / W; sw = { x:e.clientX, c, id:e.pointerId };
+    try{ $('grid').setPointerCapture(e.pointerId); }catch(_){} });
+  $('grid').addEventListener('pointermove', e => { if(!sw || e.pointerId !== sw.id) return; const dx = e.clientX - sw.x;
+    if(Math.abs(dx) >= sw.c*.6){ go(Math.sign(dx)); sw.x = e.clientX; } });
+  for(const ev of ['pointerup','pointercancel']) $('grid').addEventListener(ev, () => { sw = null; });
+  $('cards').addEventListener('click', e => { const cd = e.target.closest('.card'); if(!cd) return; G.pick = G.pick === +cd.dataset.i ? -1 : +cd.dataset.i; paint(); });
+  $('goL').onclick = () => go(-1); $('goR').onclick = () => go(1); $('hold').onclick = $('holdbox').onclick = hold; $('call').onclick = call;
+  document.addEventListener('keydown', e => { const onBtn = e.target.closest && e.target.closest('summary, button');
+    if(e.key === 'ArrowLeft'){ e.preventDefault(); go(-1); } else if(e.key === 'ArrowRight'){ e.preventDefault(); go(1); }
+    else if(e.key === 'ArrowDown' || (e.key === ' ' && !onBtn)){ e.preventDefault(); drop(); }
+    else if(e.key === 'ArrowUp' || e.key === 'Shift' || e.key === 'h' || e.key === 'c'){ e.preventDefault(); hold(); } });
+  $('again').onclick = () => { if(G.mode === 'practice') G.practice = DAYS[Math.floor(Math.random()*7)]; setup(G.mode === 'daily' ? 9000 + today()*17 : (Math.random()*2**31)|0); };
+  $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || b.dataset.v === G.mode) return; G.mode = b.dataset.v;
+    [...$('mode').children].forEach(x => x.classList.toggle('on', x === b)); $('again').onclick(); });
+  $('share').onclick = async () => { const text = `Rule Drop ${G.mode === 'daily' ? '#'+today() : 'practice'} (${G.cards.length} cards)\n${G.called ? 'Called it' : 'Cracked'} with ${fmt(G.left)} left · ${G.tested} rows\n` + G.log.map(e => e.ok ? '🟩' : '🟥').join('');
+    try{ await navigator.clipboard.writeText(text); G.banner = 'Result copied.'; }catch(_){ G.banner = 'Copying is blocked here. Take a screenshot to share.'; } G.bad = false; paint(); };
+  window.addEventListener('resize', moveFaller);
+  setup(9000 + today()*17);
+})();
+</script>
+</body>
+</html>
